@@ -9,12 +9,15 @@ from torchvision import models, transforms
 from torchvision.models import ResNet18_Weights
 from sklearn.metrics import roc_auc_score, f1_score
 from typing import Tuple, List, Optional
+import torch_directml
+
 
 DATA_DIR = './data' 
 TASK = 'abnormal'         # options: 'acl', 'meniscus', 'abnormal'
 PLANE = 'sagittal'   # options: 'axial', 'coronal', 'sagittal'
-DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-LEARNING_RATE = 1e-5
+# DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+DEVICE = torch_directml.device()
+LEARNING_RATE = 5e-5
 EPOCHS = 20
 WEIGHT_DECAY = 1e-2
 PATIENCE = 3
@@ -100,9 +103,18 @@ def calculate_metrics(labels: List[float], probs: List[float], preds: List[int],
   acc = (np.array(preds) == np.array(labels)).mean()
   return loss, acc, auc, f1
 
-def run_epoch(model: nn.Module, loader: DataLoader, optimizer: Optional[optim.Optimizer], criterion: nn.Module, is_train: bool = True) -> Tuple[float, float, float, float]:
+def run_epoch(
+    model: nn.Module, 
+    loader: DataLoader, 
+    optimizer: Optional[optim.Optimizer], 
+    criterion: nn.Module, 
+    is_train: bool = True,
+    accumulation_steps: int = 32
+) -> Tuple[float, float, float, float]:
   if is_train:
     model.train()
+    if optimizer is not None:
+      optimizer.zero_grad() # Initialize gradients at the start of epoch
   else:
     model.eval()
 
@@ -114,16 +126,24 @@ def run_epoch(model: nn.Module, loader: DataLoader, optimizer: Optional[optim.Op
   for i, (data, label) in enumerate(loader):
     data, label = data.to(DEVICE), label.to(DEVICE)
     
-    if is_train and optimizer is not None:
-      optimizer.zero_grad()
-
+    # Forward pass
     output = model(data)
     loss = criterion(output.view(-1), label.view(-1))
     
     if is_train and optimizer is not None:
+      # Normalize loss to account for accumulation
+      loss = loss / accumulation_steps
       loss.backward()
-      optimizer.step()
+      
+      # Only update weights every 'accumulation_steps'
+      if (i + 1) % accumulation_steps == 0 or (i + 1) == len(loader):
+        optimizer.step()
+        optimizer.zero_grad()
 
+    # Metrics (use the un-normalized loss for logging)
+    current_loss = loss.item() * accumulation_steps if is_train else loss.item()
+    total_loss += current_loss
+    
     prob = torch.sigmoid(output).item()
     pred = 1 if prob > 0.5 else 0      
     
@@ -131,24 +151,37 @@ def run_epoch(model: nn.Module, loader: DataLoader, optimizer: Optional[optim.Op
     all_preds.append(pred)
     all_labels.append(label.item())
     
-    total_loss += loss.item()
-
-    if i % 10 == 0: print(f"{'Train' if is_train else 'Valid'} Step {i}/{len(loader)} | Loss: {loss.item():.4f}")
+    if i % 100 == 0: 
+      print(f"{'Train' if is_train else 'Valid'} Step {i}/{len(loader)} | Loss: {current_loss:.4f}")
 
   avg_loss = total_loss / len(loader)
   return calculate_metrics(all_labels, all_probs, all_preds, avg_loss)
 
-def train_loop(model: nn.Module, train_loader: DataLoader, valid_loader: DataLoader, optimizer: optim.Optimizer, criterion: nn.Module) -> None:
+def train_loop(
+    model: nn.Module, 
+    train_loader: DataLoader, 
+    valid_loader: DataLoader, 
+    optimizer: optim.Optimizer, 
+    criterion: nn.Module,
+    scheduler: optim.lr_scheduler.ReduceLROnPlateau # Add this
+) -> None:
   best_val_auc = 0.0
   patience_counter = 0
   
   for epoch in range(EPOCHS):
-    train_loss, train_acc, train_auc, train_f1 = run_epoch(model, train_loader, optimizer, criterion, is_train=True)
+    train_results = run_epoch(model, train_loader, optimizer, criterion, is_train=True)
+    train_loss, train_acc, train_auc, train_f1 = train_results
+    
     print(f"Epoch {epoch+1} | Train Loss: {train_loss:.4f} | Acc: {train_acc:.4f} | AUC: {train_auc:.4f} | F1: {train_f1:.4f}")
 
     with torch.no_grad():
-      val_loss, val_acc, val_auc, val_f1 = run_epoch(model, valid_loader, None, criterion, is_train=False)
+      valid_results = run_epoch(model, valid_loader, None, criterion, is_train=False)
+      val_loss, val_acc, val_auc, val_f1 = valid_results
       print(f"Epoch {epoch+1} | Valid Loss: {val_loss:.4f} | Acc: {val_acc:.4f} | AUC: {val_auc:.4f} | F1: {val_f1:.4f}")
+    
+    # Update the learning rate based on Validation AUC
+    # If AUC doesn't improve for 'patience' epochs, LR will drop
+    scheduler.step(val_auc)
     
     if val_auc > best_val_auc:
       best_val_auc = val_auc
@@ -165,19 +198,48 @@ def train_loop(model: nn.Module, train_loader: DataLoader, valid_loader: DataLoa
 
 def main() -> None:
   # ImageNet Normalization (Required for pre-trained models)
-  transform = transforms.Compose([
+  train_transform = transforms.Compose([
     transforms.ToPILImage(),
-    transforms.Resize((224, 224)), # ResNet expects 224
+    transforms.Resize((224, 224)),
+    # Augmentation:
+    transforms.RandomHorizontalFlip(),      # A flipped left knee looks like a right knee
+    transforms.RandomRotation(15),          # Patient might be slightly tilted
+    transforms.ColorJitter(brightness=0.2, contrast=0.2), # MRI contrast varies
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
   ])
 
+  valid_transform = transforms.Compose([
+    transforms.ToPILImage(),
+    transforms.Resize((224, 224)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+])
+
   print(f"Initializing Dataset for Task: {TASK}, Plane: {PLANE}...")
-  train_dataset = MRNetDataset(DATA_DIR, TASK, PLANE, train=True, transform=transform)
-  valid_dataset = MRNetDataset(DATA_DIR, TASK, PLANE, train=False, transform=transform)
+  train_dataset = MRNetDataset(DATA_DIR, TASK, PLANE, train=True, transform=train_transform)
+  valid_dataset = MRNetDataset(DATA_DIR, TASK, PLANE, train=False, transform=valid_transform)
 
   # batch size 1 because slice depth varies between patients
-  train_loader = DataLoader(train_dataset, batch_size=1, shuffle=True, num_workers=0)
+  # train_loader = DataLoader(train_dataset, batch_size=1, shuffle=True, num_workers=0)
+  targets = train_dataset.records['label'].values.astype(int)
+  class_count = np.bincount(targets)
+  class_weights = 1. / class_count
+  sample_weights = class_weights[targets]
+  sampler = torch.utils.data.WeightedRandomSampler(
+      weights=sample_weights,
+      num_samples=len(sample_weights),
+      replacement=True
+  )
+
+# 2. Add the sampler to the loader (Shuffle must be False when using a sampler)
+  train_loader = DataLoader(
+      train_dataset, 
+      batch_size=1, 
+      sampler=sampler, # <--- Added this
+      shuffle=False,   # <--- Must be False
+      num_workers=0
+  )
   valid_loader = DataLoader(valid_dataset, batch_size=1, shuffle=False, num_workers=0)
 
   print("Initializing Model...")
@@ -185,9 +247,16 @@ def main() -> None:
   
   criterion = nn.BCEWithLogitsLoss() 
   optimizer = optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY)
+  scheduler = optim.lr_scheduler.ReduceLROnPlateau(
+      optimizer, 
+      mode='max', 
+      factor=0.1, 
+      patience=2, 
+      verbose=True
+  )
 
   print("Starting Training...")
-  train_loop(model, train_loader, valid_loader, optimizer, criterion)
+  train_loop(model, train_loader, valid_loader, optimizer, criterion, scheduler)
   print("Training Complete.")
 
 def test() -> None:
@@ -211,3 +280,4 @@ def test() -> None:
 
 if __name__ == "__main__":
   main()
+  # test()
