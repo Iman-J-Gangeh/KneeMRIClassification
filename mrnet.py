@@ -49,13 +49,11 @@ class MRNetDataset(Dataset):
     case_id = self.records.iloc[idx]['id']
     label = self.records.iloc[idx]['label']
     
-    # Load .npy file (slices, 256, 256)
+    # load (slices, 256, 256)
     file_path = os.path.join(self.folder_path, f"{case_id}.npy")
     series = np.load(file_path)
     
     # convert to tensor
-    # .npy is (depth, height, width). PyTorch CNNs expect 3 channels (RGB).
-    # We stack the grayscale image 3 times to satisfy pre-trained models.
     series = torch.tensor(series, dtype=torch.float32)
     series = torch.stack((series,)*3, axis=1)
 
@@ -68,7 +66,7 @@ class MRNetDataset(Dataset):
 class MRNet(nn.Module):
   def __init__(self) -> None:
     super(MRNet, self).__init__()
-    # pre-trained ResNet-18
+    # ResNet-18
     self.model = models.resnet18(weights=ResNet18_Weights.DEFAULT)        
     self.feature_extractor = nn.Sequential(*list(self.model.children())[:-1])
     
@@ -114,7 +112,7 @@ def run_epoch(
   if is_train:
     model.train()
     if optimizer is not None:
-      optimizer.zero_grad() # Initialize gradients at the start of epoch
+      optimizer.zero_grad() # init gradients at the start of epoch
   else:
     model.eval()
 
@@ -126,21 +124,19 @@ def run_epoch(
   for i, (data, label) in enumerate(loader):
     data, label = data.to(DEVICE), label.to(DEVICE)
     
-    # Forward pass
+    # forward pass
     output = model(data)
     loss = criterion(output.view(-1), label.view(-1))
     
     if is_train and optimizer is not None:
-      # Normalize loss to account for accumulation
+      # normalize loss
       loss = loss / accumulation_steps
       loss.backward()
       
-      # Only update weights every 'accumulation_steps'
       if (i + 1) % accumulation_steps == 0 or (i + 1) == len(loader):
         optimizer.step()
         optimizer.zero_grad()
 
-    # Metrics (use the un-normalized loss for logging)
     current_loss = loss.item() * accumulation_steps if is_train else loss.item()
     total_loss += current_loss
     
@@ -179,8 +175,8 @@ def train_loop(
       val_loss, val_acc, val_auc, val_f1 = valid_results
       print(f"Epoch {epoch+1} | Valid Loss: {val_loss:.4f} | Acc: {val_acc:.4f} | AUC: {val_auc:.4f} | F1: {val_f1:.4f}")
     
-    # Update the learning rate based on Validation AUC
-    # If AUC doesn't improve for 'patience' epochs, LR will drop
+    # update learning rate based off validation AUC
+    # if AUC doesn't improve for patience epochs, LR will drop
     scheduler.step(val_auc)
     
     if val_auc > best_val_auc:
@@ -197,14 +193,13 @@ def train_loop(
       break
 
 def main() -> None:
-  # ImageNet Normalization (Required for pre-trained models)
   train_transform = transforms.Compose([
     transforms.ToPILImage(),
     transforms.Resize((224, 224)),
-    # Augmentation:
-    transforms.RandomHorizontalFlip(),      # A flipped left knee looks like a right knee
-    transforms.RandomRotation(15),          # Patient might be slightly tilted
-    transforms.ColorJitter(brightness=0.2, contrast=0.2), # MRI contrast varies
+    # augmentation:
+    transforms.RandomHorizontalFlip(),     
+    transforms.RandomRotation(15),        
+    transforms.ColorJitter(brightness=0.2, contrast=0.2),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
   ])
@@ -232,12 +227,11 @@ def main() -> None:
       replacement=True
   )
 
-# 2. Add the sampler to the loader (Shuffle must be False when using a sampler)
   train_loader = DataLoader(
       train_dataset, 
       batch_size=1, 
-      sampler=sampler, # <--- Added this
-      shuffle=False,   # <--- Must be False
+      sampler=sampler,
+      shuffle=False,
       num_workers=0
   )
   valid_loader = DataLoader(valid_dataset, batch_size=1, shuffle=False, num_workers=0)
