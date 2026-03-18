@@ -9,14 +9,14 @@ from torchvision import models, transforms
 from torchvision.models import ResNet18_Weights
 from sklearn.metrics import roc_auc_score, f1_score
 from typing import Tuple, List, Optional
-import torch_directml
+# import torch_directml
 
 
 DATA_DIR = './data' 
 TASK = 'abnormal'         # options: 'acl', 'meniscus', 'abnormal'
 PLANE = 'sagittal'   # options: 'axial', 'coronal', 'sagittal'
-# DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-DEVICE = torch_directml.device()
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+# DEVICE = torch_directml.device()
 LEARNING_RATE = 5e-5
 EPOCHS = 20
 WEIGHT_DECAY = 1e-2
