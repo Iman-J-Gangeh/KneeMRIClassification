@@ -130,6 +130,3 @@ Trained models are saved as `mrnet_{task}_{plane}.pth` (e.g., `mrnet_abnormal_sa
 
 This implementation is for educational and research purposes.
 
-
-Deep learning model for knee MRI classification using MRNet (ResNet-18) with Grad-CAM visualization and multi-plane ensemble for improved AUC.
-
