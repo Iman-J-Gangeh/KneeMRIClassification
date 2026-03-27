@@ -9,15 +9,11 @@ CKPT = f"mrnet_{TASK}_{PLANE}.pth"
 OUT = f"mrnet_{TASK}_{PLANE}.onnx"
 
 class MRNetSingle(nn.Module):
-    """
-    Browser-friendly variant: takes a single image tensor [N, 3, 224, 224]
-    and outputs logits [N, 1].
-    (This is not slice-pooled multi-slice MRNet.)
-    """
+    #  takes a single image tensor [N, 3, 224, 224] and outputs logits [N, 1]. 
     def __init__(self):
         super().__init__()
         base = models.resnet18(weights=ResNet18_Weights.DEFAULT)
-        self.feature_extractor = nn.Sequential(*list(base.children())[:-1])  # -> [N, 512, 1, 1]
+        self.feature_extractor = nn.Sequential(*list(base.children())[:-1])  
         self.classifier = nn.Linear(512, 1)
 
     def forward(self, x):
@@ -30,9 +26,8 @@ if __name__ == "__main__":
     device = torch.device("cpu")
     model = MRNetSingle().to(device)
 
-    # Load weights from your trained MRNet checkpoint:
-    # Your MRNet class has the same classifier + feature extractor names,
-    # so this should load as long as shapes match.
+
+    # load weights 
     state = torch.load(CKPT, map_location=device)
     model.load_state_dict(state, strict=False)
     model.eval()

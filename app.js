@@ -1,5 +1,4 @@
-// ---- Config ----
-// Use the packed single-file model (no .onnx.data needed):
+
 const MODEL_URL = "models/mrnet_abnormal_sagittal_packed.onnx";
 
 // Labels
@@ -23,7 +22,7 @@ function sigmoid(x) {
   return 1 / (1 + Math.exp(-x));
 }
 
-// Resize + preprocess into Float32 NCHW [1, 3, 224, 224]
+// Resize + preprocess 
 function imageToTensor(img) {
   const size = 224;
 
@@ -37,11 +36,8 @@ function imageToTensor(img) {
 
   const { data } = ctx.getImageData(0, 0, size, size); // RGBA uint8
 
-  // Create NCHW float32 tensor
   const floatData = new Float32Array(1 * 3 * size * size);
 
-  // data is [r,g,b,a, r,g,b,a, ...]
-  // Convert to [0..1], normalize, then store NCHW
   const HW = size * size;
   for (let i = 0; i < HW; i++) {
     const r = data[i * 4 + 0] / 255;
@@ -111,17 +107,16 @@ async function runInference() {
   try {
     const inputTensor = imageToTensor(loadedImage);
 
-    // Your ONNX export names: input -> "input", output -> "logits"
-    // If they differ, log session.inputNames / outputNames.
+    // log session.inputNames / outputNames. if differ
     const feeds = {};
-    const inputName = session.inputNames[0];  // safest
+    const inputName = session.inputNames[0];  
     feeds[inputName] = inputTensor;
 
     const results = await session.run(feeds);
     const outputName = session.outputNames[0];
     const logitsTensor = results[outputName];
 
-    const logits = logitsTensor.data[0];          // scalar
+    const logits = logitsTensor.data[0];          
     const prob = sigmoid(logits);
     const pred = prob > 0.5 ? 1 : 0;
 

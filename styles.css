@@ -1,21 +1,13 @@
-/* ==========================================
-   MRNet UI — “Modern Lifestyle” editorial look
-   (works with your existing HTML structure)
-   ========================================== */
-
 :root{
-  /* Warm paper + ink */
-  --page: #f6f2e8;           /* cream */
-  --paper: #fbf8f0;          /* lighter cream */
-  --ink: #1f2326;            /* near-black */
-  --muted: #6d6a62;          /* warm gray */
+  --page: #f6f2e8;           
+  --paper: #fbf8f0;          
+  --ink: #1f2326;            
+  --muted: #6d6a62;          
 
-  /* Subtle lines/shadows */
   --line: rgba(31,35,38,0.16);
   --line2: rgba(31,35,38,0.10);
   --shadow: 0 16px 40px rgba(31,35,38,0.10);
 
-  /* Accent (sage/olive like the example button) */
   --accent: #9aa07b;
   --accent-dark: #7f8665;
 
@@ -32,14 +24,12 @@ body{
   font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
 }
 
-/* Centered “hero card” feel */
 .wrap{
   max-width: 980px;
   margin: 34px auto;
   padding: 0 18px;
 }
 
-/* Big editorial title */
 h1{
   font-family: ui-serif, Georgia, "Times New Roman", Times, serif;
   font-weight: 500;
@@ -49,21 +39,18 @@ h1{
   margin: 0 0 10px;
 }
 
-/* Warm muted copy */
 .muted{
   color: var(--muted);
   font-size: 15px;
   line-height: 1.6;
 }
 
-/* Two-column hero layout */
 .row{
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
   gap: 0;
   margin-top: 18px;
 
-  /* Make the two cards look like one unified hero block */
   border-radius: var(--radius);
   overflow: hidden;
   box-shadow: var(--shadow);
@@ -78,7 +65,6 @@ h1{
   h1{ font-size: 40px; }
 }
 
-/* Cards become “left copy” and “right image” panels */
 .card{
   background: transparent;
   border: none;
@@ -87,13 +73,11 @@ h1{
   padding: 28px 28px;
 }
 
-/* Left panel styling (copy + controls) */
 .card:first-child{
   background: var(--paper);
   position: relative;
 }
 
-/* Add the subtle horizontal line like the example */
 .card:first-child::after{
   content: "";
   display: block;
@@ -102,7 +86,6 @@ h1{
   margin-top: 18px;
 }
 
-/* Right panel feels like an image area */
 .card:nth-child(2){
   background: #f2eee4;
   border-left: 1px solid var(--line2);
@@ -115,7 +98,6 @@ h1{
   }
 }
 
-/* Dropzone: minimal, clean */
 #dropzone{
   border: 1px solid var(--line2);
   border-radius: 14px;
@@ -143,7 +125,6 @@ h1{
   background: rgba(154,160,123,0.10);
 }
 
-/* Buttons: pill, sage */
 button{
   appearance: none;
   border: 1px solid rgba(154,160,123,0.55);
@@ -185,7 +166,7 @@ button:disabled{
   border-color: rgba(127,134,101,0.90);
 }
 
-/* Status line: simple */
+/* Status line */
 #status{
   margin-top: 14px;
   padding: 12px 14px;
@@ -195,7 +176,6 @@ button:disabled{
   color: var(--muted);
 }
 
-/* Pills: understated */
 .pill{
   display: inline-flex;
   align-items: center;
@@ -216,7 +196,7 @@ button:disabled{
   border-color: rgba(154,160,123,0.35);
 }
 
-/* Preview image becomes the “hero photo” */
+/* Preview image */
 #preview{
   width: 100%;
   height: 360px;
@@ -230,7 +210,7 @@ button:disabled{
   #preview{ height: 260px; }
 }
 
-/* If no image, show a nice placeholder */
+/* placeholder */
 #noPreview{
   padding: 16px;
   border-radius: 14px;
@@ -239,7 +219,6 @@ button:disabled{
   color: var(--muted);
 }
 
-/* Divider + key/value area */
 hr{
   margin: 18px 0;
   border: none;
@@ -262,7 +241,6 @@ hr{
   color: var(--ink);
 }
 
-/* Code tags */
 code{
   background: rgba(255,255,255,0.55);
   border: 1px solid var(--line2);

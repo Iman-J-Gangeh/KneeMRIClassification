@@ -21,27 +21,20 @@ def ensure_slices_first(vol: np.ndarray) -> np.ndarray:
     if vol.ndim != 3:
         raise ValueError(f"Expected 3D volume, got shape {vol.shape}")
 
-    # If first dim looks like height and last dim looks like slices, move slices to front
-    # Heuristic: if vol.shape[0] and vol.shape[1] are "image-like" (e.g., 128-1024)
-    # and vol.shape[2] is smaller-ish (e.g., <= 512), treat last dim as slices.
+   
     if vol.shape[2] != vol.shape[1] and vol.shape[2] != vol.shape[0]:
-        # ambiguous; keep as-is
         return vol
 
-    # Better heuristic for MRNet: often (S, 256, 256). If last dim is 256 and first dim is also 256,
-    # could be (256,256,S). If first two dims are equal and third differs, treat third as slices.
+    
+    
     if vol.shape[0] == vol.shape[1] and vol.shape[2] != vol.shape[0]:
         return np.transpose(vol, (2, 0, 1))
 
-    # If shape is (H,W,S) with H=W and S != H, the above catches it.
-    # Otherwise assume it's already (S,H,W)
+   
     return vol
 
 
 def make_montage(vol_slices_first: np.ndarray, cols: int | None = None) -> np.ndarray:
-    """
-    vol_slices_first: (S,H,W) -> montage (rows*H, cols*W)
-    """
     S, H, W = vol_slices_first.shape
 
     # Default: near-square grid

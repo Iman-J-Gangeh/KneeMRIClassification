@@ -20,9 +20,7 @@ def save_slice(slice2d: np.ndarray, out_path: Path):
 
 
 def make_montage(volume: np.ndarray, cols: int = 8) -> np.ndarray:
-    """
-    volume: (S, H, W) -> returns a big 2D montage image
-    """
+    # volume: (S, H, W) -> 2D montage
     S, H, W = volume.shape
     cols = max(1, cols)
     rows = int(np.ceil(S / cols))
@@ -48,9 +46,9 @@ def convert_npy_to_png(input_path: str, output_path: str, mode: str, slice_index
         print("Saved:", out_path)
         return
 
-    # Case 2: volume (S, H, W) — typical MRNet
+    # Case 2: volume (S, H, W) 
     if arr.ndim == 3 and arr.shape[0] != 3 and arr.shape[0] != 1:
-        vol = arr  # (S, H, W)
+        vol = arr  
 
         if mode == "middle":
             idx = vol.shape[0] // 2 if slice_index is None else slice_index

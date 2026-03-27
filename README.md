@@ -27,6 +27,7 @@ torchvision
 pandas
 numpy
 scikit-learn
+matplotlib
 ```
 
 ## Dataset Structure
@@ -77,6 +78,20 @@ After training, evaluate the model:
 test()
 ```
 
+## Grad-CAM Visualization 
+
+Generate Grad-CAM figures: 
+
+'''bash 
+python gradcam_present.py
+'''
+
+Output: 
+
+gradcam_presentations/
+    valid_0000_presentation.png
+
+
 ## Model Performance
 
 The model outputs four metrics:
@@ -90,9 +105,11 @@ The model outputs four metrics:
 Key hyperparameters:
 
 ```python
-LEARNING_RATE = 1e-5
-EPOCHS = 1
-BATCH_SIZE = 1  # fixed due to variable slice counts
+BACKBONE_LR = 1e-5
+CLASSIFIER_LR = 5e-5
+EPOCHS = 20
+WEIGHT_DECAY = 1e-4
+BATCH_SIZE = 1  
 ```
 
 ## Implementation Details
@@ -100,6 +117,8 @@ BATCH_SIZE = 1  # fixed due to variable slice counts
 - Input images are resized to 224×224 for ResNet-18 compatibility
 - Grayscale MRI slices are replicated across 3 channels
 - ImageNet normalization is applied for pretrained weights
+- Slice-wise feature extraction using ResNet-18
+- Max pooling aggregation across slices
 - Adam optimizer with binary cross-entropy loss
 - Batch size of 1 to handle variable slice depths per patient
 
@@ -110,3 +129,7 @@ Trained models are saved as `mrnet_{task}_{plane}.pth` (e.g., `mrnet_abnormal_sa
 ## License
 
 This implementation is for educational and research purposes.
+
+
+Deep learning model for knee MRI classification using MRNet (ResNet-18) with Grad-CAM visualization and multi-plane ensemble for improved AUC.
+
